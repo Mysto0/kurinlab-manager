@@ -286,6 +286,23 @@ tr:hover td{background:var(--bg3);}
   table{min-width:640px;}
   .orders-table{min-width:720px;}
 }
+
+/* Catálogo centrado en existencias y acciones */
+.flow-help{color:var(--text2);font-size:13px;line-height:1.6;margin:0 0 18px;max-width:880px;}
+.catalog-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0;}
+.catalog-summary>div{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.catalog-summary span{font-size:13px;color:var(--text2);}.catalog-summary strong{font-size:26px;}
+.catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;}
+.product-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;align-self:start;min-width:0;}
+.product-heading{display:flex;justify-content:space-between;align-items:start;gap:10px;}.product-heading h3{margin:0 0 5px;font-size:17px;line-height:1.3;}.product-heading .badge{white-space:nowrap;}
+.stock-triplet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0;background:var(--bg3);padding:12px;border-radius:10px;}
+.stock-triplet>div{text-align:center;}.stock-triplet strong{display:block;font-size:25px;line-height:1.3;}.stock-triplet span{display:block;color:var(--text2);font-size:11px;margin-top:3px;}.stock-available strong{color:var(--green);}
+.product-prices{display:grid;grid-template-columns:1fr 1fr;gap:12px;}.product-prices span{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;}.product-prices strong{font-size:19px;}.product-prices .sale-price{color:var(--accent2);}
+.product-cost-total{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text2);margin:14px 0 18px;padding-top:12px;border-top:1px solid var(--border);}
+.product-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}.product-actions .btn{font-size:12px;padding:8px 12px;min-height:36px;}.product-actions>.btn{flex:1;}.secondary-actions>.btn{flex:initial;}
+.product-details{margin-top:16px;padding-top:12px;border-top:1px solid var(--border);}.product-details summary{cursor:pointer;color:var(--text2);font-size:12px;}.product-details>p{margin-top:12px;}.product-note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--text2);line-height:1.6;max-height:160px;overflow:auto;}
+.sale-preview{padding:14px;border:1px solid var(--border);border-radius:10px;font-weight:600;margin:12px 0;}.modal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;}.sale-history{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--border);}
+@media(max-width:600px){.catalog-grid{grid-template-columns:1fr;}.catalog-summary{gap:6px;}.catalog-summary>div{padding:12px 8px;flex-direction:column;}.catalog-summary strong{font-size:22px;}.product-card{padding:16px;}}
 </style>
 </head>
 <body>
@@ -300,7 +317,7 @@ tr:hover td{background:var(--bg3);}
   </div>
   <nav class="nav">
     <div class="nav-section">Principal</div>
-    <div class="nav-item active" data-page="dashboard" onclick="goTo(this)"><span class="nav-icon">⚡</span><span>Dashboard</span></div>
+    <div class="nav-item active" data-page="dashboard" onclick="goTo(this)"><span class="nav-icon">⚡</span><span>Resumen</span></div>
     <div class="nav-item" data-page="calc" onclick="goTo(this)"><span class="nav-icon">🖨</span><span>Calculadora</span></div>
     <div class="nav-section">Materiales</div>
     <div class="nav-item" data-page="filamentos" onclick="goTo(this)"><span class="nav-icon">🎨</span><span>Filamentos</span></div>
@@ -367,6 +384,7 @@ tr:hover td{background:var(--bg3);}
       <div class="card">
         <div class="card-title">Producto</div>
         <div class="form-row"><div><label>Nombre del producto</label><input type="text" id="c-nombre" placeholder="Ej: Llavero Gengar"></div></div>
+        <div class="form-row"><div><label for="c-cantidad">Cantidad de unidades</label><input type="number" id="c-cantidad" min="0" max="10000" step="1" value="1" oninput="calcular()"><p class="order-meta">Vacío o 0 cuenta como 1. Introduce tiempos, gramos y consumibles para UNA unidad. Al guardar se registrará esta cantidad y se descontarán sus materiales.</p></div></div>
         <div class="form-row cols2">
           <div><label>Cliente</label><input type="text" id="c-cliente" placeholder="Nombre del cliente"></div>
           <div><label>Contacto</label><input type="text" id="c-contacto" placeholder="Instagram, WhatsApp, email..."></div>
@@ -409,7 +427,8 @@ tr:hover td{background:var(--bg3);}
           <div class="calc-line"><span class="calc-line-label">Uso de la máquina</span><span class="calc-line-val" id="r-machine">0,00 €</span></div>
           <div class="calc-line"><span class="calc-line-label">Trabajo manual</span><span class="calc-line-val" id="r-manual">0,00 €</span></div>
           <div class="calc-line"><span class="calc-line-label">Consumibles</span><span class="calc-line-val" id="r-con">0,00 €</span></div>
-          <div class="calc-total"><span class="calc-total-label">Coste total</span><span class="calc-total-val" id="r-total">0,00 €</span></div>
+          <div class="calc-total"><span class="calc-total-label">Coste por unidad</span><span class="calc-total-val" id="r-total">0,00 €</span></div>
+          <div id="r-quantity-summary" style="margin-top:12px"></div>
         </div>
       </div>
       <div class="card">
@@ -489,11 +508,13 @@ tr:hover td{background:var(--bg3);}
 
 <!-- ══ CATÁLOGO ══ -->
 <div id="page-catalogo" class="page">
-  <div class="page-title">Catálogo <span>/ productos</span></div>
+  <div class="page-title">Catálogo <span>/ piezas y existencias</span></div>
+  <p class="flow-help">Fabrica para añadir piezas. Vende para restarlas de disponibles. Cada operación queda guardada en su historial.</p>
+  <div id="cat-summary" class="catalog-summary"></div>
   <div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap">
     <input type="text" id="cat-search" placeholder="Buscar producto, cliente o material..." oninput="renderCatalogo()" style="max-width:300px">
     <select id="filtro-estado" onchange="renderCatalogo()" style="width:200px">
-      <option value="activos" selected>Activos</option>
+      <option value="activos" selected>Productos activos</option><option value="disponibles">Con existencias</option><option value="agotados">Sin existencias</option><option value="con-ventas">Con ventas registradas</option>
       <option value="">Todos los estados</option>
       <option>Presupuesto</option><option>Aceptado</option><option>Diseño</option>
       <option value="vendidos">Vendidos</option><option value="cancelados">Cancelados</option>
@@ -545,15 +566,15 @@ tr:hover td{background:var(--bg3);}
 
 <!-- ══ VENTAS ══ -->
 <div id="page-ventas" class="page">
-  <div class="page-title">Ventas <span>/ historial</span></div>
+  <div class="page-title">Ventas <span>/ cobros y unidades</span></div><p class="flow-help">Registra ventas desde el botón Vender de cada producto. Aquí verás sus unidades, ingresos y anulaciones. Anular una venta devuelve piezas disponibles, no materias primas.</p><button class="btn btn-primary" style="margin-bottom:18px" onclick="navigateTo('catalogo')">Ir al catálogo para vender</button>
   <div class="grid4" style="margin-bottom:18px">
-    <div class="stat"><div class="stat-label">Productos vendidos</div><div class="stat-value green" id="v-total">0</div><div class="stat-sub">pedidos cobrados</div></div>
+    <div class="stat"><div class="stat-label">Unidades vendidas</div><div class="stat-value green" id="v-total">0</div><div class="stat-sub">ventas netas; históricos: 1 pedido</div></div>
     <div class="stat"><div class="stat-label">Ingresos ventas</div><div class="stat-value green" id="v-ingresos">0 €</div><div class="stat-sub">total cobrado</div></div>
-    <div class="stat"><div class="stat-label">Coste estimado</div><div class="stat-value amber" id="v-coste">0 €</div><div class="stat-sub">materiales y luz</div></div>
+    <div class="stat"><div class="stat-label">Coste estimado</div><div class="stat-value amber" id="v-coste">0 €</div><div class="stat-sub">coste de las piezas vendidas</div></div>
     <div class="stat"><div class="stat-label">Beneficio</div><div class="stat-value accent" id="v-beneficio">0 €</div><div class="stat-sub">ingresos - coste</div></div>
   </div>
   <div class="grid3" style="margin-bottom:18px">
-    <div class="stat"><div class="stat-label">Ventas este mes</div><div class="stat-value green" id="v-mes-total">0</div><div class="stat-sub">pedidos cobrados</div></div>
+    <div class="stat"><div class="stat-label">Ventas este mes</div><div class="stat-value green" id="v-mes-total">0</div><div class="stat-sub">ventas netas; históricos: 1 pedido</div></div>
     <div class="stat"><div class="stat-label">Beneficio este mes</div><div class="stat-value accent" id="v-mes-beneficio">0 €</div><div class="stat-sub">margen mensual</div></div>
     <div class="stat"><div class="stat-label">Ticket medio</div><div class="stat-value amber" id="v-ticket">0 €</div><div class="stat-sub">ingreso medio</div></div>
   </div>
@@ -752,10 +773,10 @@ async function sb(table, method='GET', body=null, filter='') {
   return res.json();
 }
 
-async function loadProductionLedger(){
+async function loadProductionLedger(table='producciones'){
   const rows=[];let offset=0;
   while(true){
-    const page=await sb('producciones','GET',null,`?select=*&order=created_at.desc,id.desc&limit=1000&offset=${offset}`);
+    const page=await sb(table,'GET',null,`?select=*&order=${table==='producciones'?'created_at.desc,id.desc':'id.asc'}&limit=1000&offset=${offset}`);
     rows.push(...page);if(page.length<1000)return rows;offset+=page.length;
   }
 }
@@ -766,7 +787,7 @@ async function loadAllData() {
       sb('consumibles', 'GET', null, '?select=*&order=id.asc'),
       sb('catalogo', 'GET', null, '?select=*&order=id.asc'),
       sb('gastos', 'GET', null, '?select=*&order=id.asc'),
-      sb('cobros', 'GET', null, '?select=*&order=id.asc'),
+      loadProductionLedger('cobros'),
       sb('configuracion', 'GET', null, '?select=*'),
       loadProductionLedger(),
     ]);
@@ -1429,6 +1450,11 @@ function calcular(){
   document.getElementById('r-manual').textContent=fmtCost(manualCost);
   document.getElementById('r-con').textContent=fmtCost(tCon);
   document.getElementById('r-total').textContent=fmtCost(total);
+  const quantity=calculatorQuantity(),quantitySummary=document.getElementById('r-quantity-summary');
+  if(quantitySummary){
+    const grams=placas.flatMap(p=>p.filamentos).reduce((n,f)=>n+Number(f.cantidad||0),0);
+    quantitySummary.innerHTML=Number.isFinite(quantity)?`<strong>${quantity} unidades · coste total ${fmtCost(total*quantity)}</strong><div>Tiempo total: ${formatDurationMinutes(totalMinutes*quantity)} · Filamento: ${Number((grams*quantity).toFixed(3))} g</div><div>Electricidad: ${fmtCost(elec*quantity)} · Máquina: ${fmtCost(machineCost*quantity)} · Trabajo manual: ${fmtCost(manualCost*quantity)} · Consumibles: ${fmtCost(tCon*quantity)}</div><div>Venta total calculada: ${fmt(total*(D.multiplicadores[0]?.mult??3)*quantity)}</div>`:'Introduce una cantidad entera entre 0 y 10000.';
+  }
   if(D.multiplicadores.length){
     const m=D.multiplicadores[0];
     const p=total*m.mult;const b=p-total;
@@ -1438,6 +1464,7 @@ function calcular(){
   }
 }
 function limpiarCalculadora(){
+  const quantity=document.getElementById('c-cantidad');if(quantity)quantity.value='1';
   ['c-nombre','c-cliente','c-contacto','c-entrega','c-notas-internas'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   const anticipo=document.getElementById('c-anticipo');if(anticipo)anticipo.value='0';
   const manualCost=document.getElementById('c-manual-cost');if(manualCost)manualCost.value='0';
@@ -1483,7 +1510,31 @@ function revertirStockPedido(id){
   if(item._sbid)saveToSupabase('catalogo',item,item._sbid);
   save();queueConfigSave('stockMovs');refreshCatalogoViews();notify('Consumibles devueltos');
 }
-function guardarEnCatalogo(){
+function calculatorQuantity(){const value=document.getElementById('c-cantidad')?.value??'1';const n=value.trim()===''?1:Number(value);return Number.isInteger(n)&&n>=0&&n<=10000?(n||1):NaN;}
+let catalogCreationBusy=false;
+async function createCatalogProduction(item,quantity){
+  if(catalogCreationBusy)return false;
+  const key='catalog-create-pending';
+  const pending=JSON.parse(sessionStorage.getItem(key)||'null');
+  const request=pending||{id:crypto.randomUUID(),item,quantity};
+  if(pending)notify('Comprobando el guardado pendiente de '+request.item.nombre);
+  sessionStorage.setItem(key,JSON.stringify(request));catalogCreationBusy=true;
+  try{
+    await sb('rpc/crear_producto_fabricado','POST',{p_item:request.item,p_cantidad:request.quantity,p_request_id:request.id});
+    if(!await loadAllData()){notify('Guardado. Recarga antes de crear otro producto.','error');return false;}
+    sessionStorage.removeItem(key);save();refreshCatalogoViews();
+    notify(`"${request.item.nombre}" guardado con ${request.quantity} unidades y sus materiales descontados`);
+    return true;
+  }catch(e){
+    if(/Supabase POST .*: 4\d\d /.test(e.message))sessionStorage.removeItem(key);
+    notify('No se pudo confirmar el guardado: '+e.message,'error');return false;
+  }finally{catalogCreationBusy=false;}
+}
+async function guardarEnCatalogo(){
+  if(catalogCreationBusy)return;
+  const pendingCreation=JSON.parse(sessionStorage.getItem('catalog-create-pending')||'null');
+  if(pendingCreation){if(await createCatalogProduction(pendingCreation.item,pendingCreation.quantity))limpiarCalculadora();return;}
+  const quantity=calculatorQuantity();if(!Number.isFinite(quantity)){notify('La cantidad debe ser un entero entre 0 y 10000','error');return;}
   const nombre=document.getElementById('c-nombre').value.trim();
   if(!nombre){notify('Pon primero el nombre del producto','error');return;}
   const cliente=document.getElementById('c-cliente').value.trim();
@@ -1515,13 +1566,10 @@ function guardarEnCatalogo(){
   for(let i=0;i<3;i++){const sel=document.getElementById(`cc-sel-${i}`);const qEl=document.getElementById(`cc-q-${i}`);const cid=parseInt(sel?.value||0);const q=parseFloat(qEl?.value||0);const con=D.consumibles.find(c=>c.id===cid);if(con&&q>0)tCon+=q*consumibleCosteUnidad(con);}
   const total=tFil+th*w/1000*k+tCon+th*machineRate+manualCost;
   const mRef=D.multiplicadores[0];
-  const precioCalc=total*(mRef?.mult||3);
+  const precioCalc=total*(mRef?.mult??3);
   const item={id:D.nextId.cat++,nombre,cliente,contacto,entrega,anticipo,notasInternas,materiales:mats.join(' + '),gramos:gramos.toFixed(1),tiempo:formatDurationMinutes(totalMinutes),tiempoMinutos:totalMinutes,watts:w,kwh:k,machineRate,manualCost,placas,coste:total,precioCalc,precioAcordado:'',estado:'Presupuesto',fecha:today(),fechaCobro:'',notas:'',usosFilamentos,usosConsumibles,stockDescontado:false};
-  D.catalogo.push(item);
-  saveToSupabase('catalogo',item);
-  addActividad(`Presupuesto guardado: ${nombre}`,{tipo:'guardar',refType:'catalogo',refId:item.id});
-  save();queueConfigSave('actividad');notify(`"${nombre}" guardado como presupuesto`);
-  limpiarCalculadora();
+  item.saleMultiplier=mRef?.mult??3;item.salePriceMode='multiplier';
+  if(await createCatalogProduction(item,quantity))limpiarCalculadora();
 }
 
 // ══════════════════════════════════════════════════════
@@ -1823,6 +1871,67 @@ const ESTADOS=['Presupuesto','Aceptado','Diseño','Preparando','Imprimiendo','Po
 function pedidoIngreso(item){return parseFloat(item.precioAcordado)||parseFloat(item.precioCalc)||0;}
 function pedidoCoste(item){return parseFloat(item.coste)||0;}
 function pedidoBeneficio(item){return pedidoIngreso(item)-pedidoCoste(item);}
+function unitSales(item){return (D.cobros||[]).filter(s=>['venta_unidades','anulacion_venta'].includes(s.tipo)&&Number(s.catalogoId)===item?._sbid);}
+function productStock(item){const p=productionTotals(item),sales=unitSales(item);const sold=sales.reduce((n,s)=>n+Number(s.unidades||0),0);return {...p,sold,available:p.units-sold,revenue:sales.reduce((n,s)=>n+Number(s.importe||0),0)};}
+function saleCancelled(sale){return (D.cobros||[]).some(c=>c.tipo==='anulacion_venta'&&c.ventaOriginal===sale.id);}
+function unitSalePrice(value){const n=parseDecimalInput(value,NaN);return Math.round((n+Number.EPSILON)*100)/100;}
+let saleBusy=false;
+function openUnitSale(id){
+  const item=D.catalogo.find(c=>c.id===id);if(!item?._sbid)return;
+  const stock=productStock(item),pending=JSON.parse(sessionStorage.getItem('unit-sale-'+item._sbid)||'null');
+  const history=unitSales(item).filter(s=>s.tipo==='venta_unidades').slice().reverse();
+  openModal(`<h2>Vender · ${productionText(item.nombre)}</h2>
+    <div class="stock-triplet"><div><strong>${stock.units}</strong><span>Fabricadas</span></div><div><strong>${stock.sold}</strong><span>Vendidas</span></div><div class="stock-available"><strong>${stock.available}</strong><span>Disponibles</span></div></div>
+    <p class="flow-help">Registra una venta ya cobrada. Se restan piezas disponibles y se suma el ingreso a Ventas y Balance. El filamento y los consumibles ya se descontaron al fabricar.</p>
+    <div class="form-row cols2"><div><label for="sale-units">Unidades vendidas ahora</label><input id="sale-units" type="number" min="1" max="${Math.max(stock.available,pending?.units||0)}" step="1" value="${pending?.units??1}" ${pending?'readonly':''} oninput="previewUnitSale(${id})"></div>
+    <div><label for="sale-price">Precio cobrado por unidad (€)</label><input id="sale-price" type="text" inputmode="decimal" value="${pending?.price??formatDecimalInput(item.precioCalc||0,2)}" ${pending?'readonly':''} oninput="previewUnitSale(${id})"></div></div>
+    <div class="form-row cols2"><div><label for="sale-date">Fecha del cobro</label><input id="sale-date" type="date" value="${pending?.date??displayDateToInput(today())}" ${pending?'readonly':''}></div>
+    <div><label for="sale-client">Cliente (opcional)</label><input id="sale-client" type="text" placeholder="Venta directa" value="${productionText(pending?.client||'')}" ${pending?'readonly':''}></div></div>
+    <div id="sale-preview" class="sale-preview"></div>
+    ${pending?'<p>Hay un intento pendiente. Reintentar recupera su resultado sin duplicar la venta.</p>':''}
+    <div class="modal-actions"><button id="sale-submit" class="btn btn-primary" onclick="saveUnitSale(${id})">Registrar venta cobrada</button><button class="btn btn-ghost" onclick="closeModal()">Cerrar</button></div>
+    <h3 style="margin-top:24px">Ventas de este producto</h3>
+    ${history.map(s=>`<div class="sale-history"><div><strong>${s.unidades} uds. · ${fmt(s.importe)}</strong><div class="order-meta">${productionText(s.fecha)} · ${productionText(s.cliente||'Venta directa')}</div></div>${saleCancelled(s)?'<span class="badge">Anulada</span>':`<button class="btn btn-ghost" onclick="cancelUnitSale('${s.id}')">Anular venta</button>`}</div>`).join('')||'<p class="order-meta">Todavía no hay ventas por unidades.</p>'}`);
+  previewUnitSale(id);
+}
+function previewUnitSale(id){
+  const item=D.catalogo.find(c=>c.id===id),stock=productStock(item),units=Number(document.getElementById('sale-units').value),price=unitSalePrice(document.getElementById('sale-price').value);
+  const pending=sessionStorage.getItem('unit-sale-'+item._sbid),valid=Number.isInteger(units)&&units>0&&units<=10000&&Number.isFinite(price)&&price>=0&&price<=1000000;
+  const out=document.getElementById('sale-preview');
+  document.getElementById('sale-submit').disabled=saleBusy||!valid||(!pending&&units>stock.available);
+  out.textContent=!valid?'Revisa la cantidad y el precio.':!pending&&units>stock.available?`Solo quedan ${stock.available} unidades disponibles.`:`Total a registrar: ${fmt(units*price)}${pending?' · intento pendiente':` · Quedarán ${stock.available-units} unidades`}`;
+}
+async function saveUnitSale(id){
+  if(saleBusy)return;previewUnitSale(id);if(document.getElementById('sale-submit').disabled)return;
+  const item=D.catalogo.find(c=>c.id===id),key='unit-sale-'+item._sbid;
+  const request=JSON.parse(sessionStorage.getItem(key)||'null')||{id:crypto.randomUUID(),units:Number(document.getElementById('sale-units').value),price:unitSalePrice(document.getElementById('sale-price').value),date:document.getElementById('sale-date').value,client:document.getElementById('sale-client').value.trim()};
+  if(!request.date){notify('Indica la fecha del cobro','error');return;}
+  sessionStorage.setItem(key,JSON.stringify(request));saleBusy=true;document.getElementById('sale-submit').disabled=true;
+  let refreshFailed=false;
+  try{
+    await sb('rpc/registrar_venta_unidades','POST',{p_catalogo_id:item._sbid,p_unidades:request.units,p_precio_unitario:request.price,p_fecha:request.date,p_cliente:request.client,p_request_id:request.id});
+    if(!await loadAllData()){refreshFailed=true;closeModal();notify('Venta guardada. Recarga antes de registrar otra.','error');return;}
+    sessionStorage.removeItem(key);refreshCatalogoViews();notify('Venta registrada. Disponibles e ingresos actualizados.');
+  }catch(e){if(/Supabase POST .*: 4\d\d /.test(e.message))sessionStorage.removeItem(key);notify('No se pudo confirmar la venta: '+e.message,'error');}
+  finally{saleBusy=false;if(!refreshFailed)openUnitSale(id);}
+}
+async function cancelUnitSale(saleId){
+  if(saleBusy)return;
+  const sale=D.cobros.find(s=>s.id===saleId);if(!sale||saleCancelled(sale))return;
+  if(!confirm(`¿Anular esta venta de ${sale.unidades} unidades (${fmt(sale.importe)})? Las piezas volverán a estar disponibles y se anulará el ingreso. No se devuelven materias primas.`))return;
+  const key='cancel-sale-'+saleId,token=sessionStorage.getItem(key)||crypto.randomUUID();sessionStorage.setItem(key,token);saleBusy=true;
+  try{
+    await sb('rpc/anular_venta_unidades','POST',{p_venta_id:saleId,p_request_id:token});
+    if(!await loadAllData()){closeModal();notify('Anulación guardada. Recarga para actualizar los datos.','error');return;}
+    sessionStorage.removeItem(key);refreshCatalogoViews();
+    if(document.getElementById('page-ventas').classList.contains('active'))renderVentas();
+    if(document.getElementById('page-balance').classList.contains('active'))renderBalance();
+    const item=D.catalogo.find(c=>c._sbid===Number(sale.catalogoId));if(item)openUnitSale(item.id);
+    notify('Venta anulada. Piezas disponibles e ingreso corregidos.');
+  }catch(e){notify('No se pudo confirmar la anulación: '+e.message,'error');}
+  finally{saleBusy=false;const item=D.catalogo.find(c=>c._sbid===Number(sale.catalogoId));if(item&&document.getElementById('sale-submit'))previewUnitSale(item.id);}
+}
+
 function productionHistory(item){return (D.producciones||[]).filter(p=>p.catalogo_id===item?._sbid);}
 function productionEventCost(p){return Number(p.data?.costeTotal??p.unidades*Number(p.coste_unitario));}
 function productionTotals(item){
@@ -1835,7 +1944,8 @@ function productionCorrectionPreview(item,target){
   const originals=history.filter(p=>p.unidades>0).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id.localeCompare(a.id));
   for(const p of originals){
     const returned=history.filter(h=>h.unidades<0).flatMap(h=>h.data?.devoluciones||[]).filter(r=>r.origen===p.id).reduce((n,r)=>n+Number(r.unidades),0);
-    const take=Math.min(remaining,p.unidades-returned);if(take<=0)continue;
+    const sold=unitSales(item).flatMap(s=>s.asignaciones||[]).filter(a=>a.origen===p.id).reduce((n,a)=>n+Number(a.unidades),0);
+    const take=Math.min(remaining,p.unidades-returned-sold);if(take<=0)continue;
     cost+=take*Number(p.coste_unitario);
     if(!Array.isArray(p.data?.movimientos))throw Error('Falta el consumo original. No se puede calcular una devolución segura.');
     for(const m of p.data.movimientos){
@@ -1889,6 +1999,7 @@ function previewProduction(id){
   button.disabled=true;
   if(document.getElementById('production-units').value===''||!Number.isInteger(units)||units<(correct?0:1)||(!correct&&units>10000)){out.textContent='Introduce una cantidad entera válida.';return;}
   if(correct){
+    if(units<productStock(item).sold){out.textContent='No puedes reducir por debajo de las unidades vendidas. Anula primero la venta errónea.';return;}
     const pending=JSON.parse(sessionStorage.getItem('production-'+item._sbid)||'null');
     if(units>=totals.units){
       out.textContent=units===totals.units?'El total no cambia.':'Para aumentar el total, selecciona Añadir unidades nuevas.';
@@ -1937,32 +2048,33 @@ async function saveProduction(id){
   }
 }
 
-function catalogoRow(c){const production=productionTotals(c);return `<tr>
-    <td class="td-main">${c.nombre}<div class="order-meta">Fabricadas: ${production.units} · coste acumulado: ${fmt(production.cost)}</div></td>
-    <td><div class="td-main">${c.cliente||'—'}</div><div class="order-meta">${c.contacto||''}</div></td>
-    <td style="font-size:11px;color:var(--text3);max-width:120px">${c.materiales||'—'}</td>
-    <td class="td-mono" style="min-width:155px;white-space:nowrap"><div>${fmt(c.coste)} <span class="order-meta">/ unidad (receta)</span></div><div style="margin-top:6px"><strong>${fmt(production.cost)}</strong> <span class="order-meta">total · ${production.units} uds.</span></div></td>
-    <td class="td-mono">${fmt(c.precioCalc)}</td>
-    <td><input type="number" value="${c.precioAcordado||''}" placeholder="0.00" step="0.01" style="width:85px;padding:5px 7px;font-size:12px;font-family:var(--mono)" onchange="setCF(${c.id},'precioAcordado',parseFloat(this.value)||'')"></td>
-    <td><select style="font-size:12px;padding:5px 7px;border-left:3px solid var(--accent)" onchange="setEstado(${c.id},this.value)">${ESTADOS.map(e=>`<option${normalizeEstado(c.estado)===e?' selected':''}>${e}</option>`).join('')}</select></td>
-    <td><input type="date" value="${displayDateToInput(c.entrega)}" style="width:128px;padding:5px 7px;font-size:12px" onchange="setCF(${c.id},'entrega',inputDateToDisplay(this.value))"><div class="order-meta">creado ${c.fecha}</div></td>
-    <td><input type="text" value="${c.notasInternas||c.notas||''}" placeholder="notas internas..." style="width:130px;padding:5px 7px;font-size:12px" onchange="setCF(${c.id},'notasInternas',this.value)"></td>
-    <td style="white-space:nowrap">
-      <button class="btn btn-pdf" onclick="openDocModal(${c.id})">DOC</button>
-      <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="openProduction(${c.id})">Fabricación</button>
-      <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="editCatalogoItem(${c.id})">Editar</button>
-      ${c.stockDescontado?`<button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="revertirStockPedido(${c.id})">Consumibles</button>`:''}
-      <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="duplicarPedido(${c.id})">Duplicar</button>
-      <button class="action-btn" onclick="delCatalogo(${c.id})" style="margin-left:4px">✕</button>
-    </td>
-  </tr>`;}
+function catalogoRow(c){
+  const stock=productStock(c),tracked=productionHistory(c).length>0;
+  return `<article class="product-card">
+    <div class="product-heading"><div><h3>${productionText(c.nombre)}</h3><div class="order-meta">${productionText(c.cliente||'Sin cliente asignado')}</div></div><span class="badge ${stock.available>0?'badge-green':'badge-amber'}">${tracked?(stock.available>0?'En stock':'Sin disponibles'):'Histórico'}</span></div>
+    ${tracked?`<div class="stock-triplet"><div><strong>${stock.units}</strong><span>Fabricadas</span></div><div><strong>${stock.sold}</strong><span>Vendidas</span></div><div class="stock-available"><strong>${stock.available}</strong><span>Disponibles</span></div></div>`:'<p class="flow-help">Pedido del sistema anterior. Su cobro se conserva en Ventas.</p>'}
+    <div class="product-prices"><div><span>Coste por unidad</span><strong>${fmt(c.coste)}</strong></div><div><span>Venta por unidad</span><strong class="sale-price">${fmt(c.precioCalc)}</strong></div></div>
+    ${tracked?`<div class="product-cost-total">Coste de las ${stock.units} fabricadas <strong>${fmt(stock.cost)}</strong></div>`:''}
+    <div class="product-actions">${tracked?`<button class="btn ${stock.available>0?'btn-primary':'btn-ghost'}" onclick="openUnitSale(${c.id})">${stock.available>0?'Vender':'Ver ventas'}</button>`:''}<button class="btn btn-ghost" onclick="openProduction(${c.id})">Fabricación</button><button class="btn btn-ghost" onclick="editCatalogoItem(${c.id})">Editar</button></div>
+    <details class="product-details"><summary>Detalles y más opciones</summary>
+      <p class="order-meta">${productionText(c.materiales||'Sin materiales')}<br>Creado: ${productionText(c.fecha||'—')}${c.entrega?' · Entrega: '+productionText(c.entrega):''}</p>
+      ${c.notasInternas||c.notas?`<p class="product-note">${productionText(c.notasInternas||c.notas)}</p>`:''}
+      <label>Estado del pedido</label><select onchange="setEstado(${c.id},this.value)">${ESTADOS.map(e=>`<option${normalizeEstado(c.estado)===e?' selected':''}>${e}</option>`).join('')}</select>
+      <div class="product-actions secondary-actions"><button class="btn btn-ghost" onclick="openDocModal(${c.id})">Documento</button><button class="btn btn-ghost" onclick="duplicarPedido(${c.id})">Duplicar + 1 ud.</button>${c.stockDescontado?`<button class="btn btn-ghost" onclick="revertirStockPedido(${c.id})">Consumibles</button>`:''}<button class="btn btn-danger" onclick="delCatalogo(${c.id})">Eliminar</button></div>
+    </details>
+  </article>`;
+}
+
 function renderCatalogo(){
   const rawFiltro=document.getElementById('filtro-estado').value;
-  const filtro=['activos','vendidos','cancelados'].includes(rawFiltro)?rawFiltro:normalizeEstado(rawFiltro);
+  const filtro=['activos','vendidos','cancelados','disponibles','agotados','con-ventas'].includes(rawFiltro)?rawFiltro:normalizeEstado(rawFiltro);
   const search=(document.getElementById('cat-search')?.value||'').toLowerCase().trim();
   const items=D.catalogo.filter(c=>{
     const e=normalizeEstado(c.estado);
     if(!rawFiltro)return true;
+    if(filtro==='disponibles')return productStock(c).available>0;
+    if(filtro==='agotados')return productionHistory(c).length>0&&productStock(c).available===0;
+    if(filtro==='con-ventas')return productStock(c).sold>0;
     if(filtro==='activos')return !['Cobrado','Cancelado'].includes(e);
     if(filtro==='vendidos')return e==='Cobrado';
     if(filtro==='cancelados')return e==='Cancelado';
@@ -1972,6 +2084,8 @@ function renderCatalogo(){
     if(!search)return true;
     return `${c.nombre||''} ${c.cliente||''} ${c.contacto||''} ${c.materiales||''}`.toLowerCase().includes(search);
   });
+  const stats=items.reduce((a,c)=>{const s=productStock(c);return {made:a.made+s.units,sold:a.sold+s.sold,available:a.available+s.available};},{made:0,sold:0,available:0});
+  document.getElementById('cat-summary').innerHTML=`<div><span>Fabricadas</span><strong>${stats.made}</strong></div><div><span>Vendidas</span><strong>${stats.sold}</strong></div><div class="stock-available"><span>Disponibles</span><strong>${stats.available}</strong></div>`;
   const container=document.getElementById('cat-groups');
   if(!items.length){container.innerHTML='<div class="card"><div class="empty"><p>No hay productos para mostrar. Usa la Calculadora para añadir.</p></div></div>';return;}
   const labels={Post:'Post-procesado'};
@@ -1982,10 +2096,7 @@ function renderCatalogo(){
     const groupItems=items.filter(item=>normalizeEstado(item.estado)===estado).slice().reverse();
     return `<section class="catalog-status-group">
       <div class="catalog-status-header"><span class="catalog-status-dot" style="background:${colors[estado]||'var(--accent2)'}"></span><span class="catalog-status-title">${labels[estado]||estado}</span><span class="catalog-status-count">${groupItems.length}</span></div>
-      <div class="card" style="padding:0;overflow:hidden"><div class="table-wrap"><table>
-        <thead><tr><th>Producto</th><th>Cliente</th><th>Materiales</th><th>Coste unitario / total</th><th>Precio calc.</th><th>Precio acordado</th><th>Estado</th><th>Entrega</th><th>Notas internas</th><th></th></tr></thead>
-        <tbody>${groupItems.map(catalogoRow).join('')}</tbody>
-      </table></div></div>
+      <div class="catalog-grid">${groupItems.map(catalogoRow).join('')}</div>
     </section>`;
   }).join('');
 }
@@ -2030,7 +2141,7 @@ function editCatalogoItem(id){
     <div class="card" style="padding:14px;margin-bottom:12px">
       <div class="card-title">Precio de venta por unidad</div>
       <div class="form-row cols2">
-        <div><label for="ec-sale-mult">Multiplicador del coste ×</label><input type="number" id="ec-sale-mult" min="0" step="0.1" value="${item.saleMultiplier??(item.coste>0?Number(item.precioCalc||0)/item.coste:(D.multiplicadores[0]?.mult??3))}"></div>
+        <div><label for="ec-sale-mult">Multiplicador del coste ×</label><input type="number" id="ec-sale-mult" min="0" step="any" value="${Number(Number(item.saleMultiplier??(item.coste>0?Number(item.precioCalc||0)/item.coste:(D.multiplicadores[0]?.mult??3))).toFixed(8))}"></div>
         <div><label for="ec-sale-price">Precio de venta (€)</label><input type="text" inputmode="decimal" id="ec-sale-price" value="${formatDecimalInput(item.precioCalc??0,2)}" data-mode="${item.salePriceMode==='multiplier'?'multiplier':'manual'}"></div>
       </div><div id="ec-sale-summary" class="order-meta"></div>
       <p class="order-meta">Puedes cambiar el multiplicador o escribir el precio final. El precio acordado con el cliente se mantiene en su campo independiente.</p>
@@ -2194,6 +2305,7 @@ function setEstado(id,estado){
     if(!ok){refreshCatalogoViews();return;}
     notify(item.usosConsumibles?.length?'Pedido aceptado: consumibles descontados':'Pedido aceptado');
   }
+  if(estado==='Cobrado'&&productionHistory(item).length){refreshCatalogoViews();openUnitSale(id);notify('Registra aquí las unidades vendidas y su cobro.');return;}
   if(estado==='Cobrado'){
     const pa=parseFloat(item.precioAcordado)||0;
     if(pa<=0){notify('Pon el Precio acordado antes de marcar como Cobrado','error');refreshCatalogoViews();return;}
@@ -2213,7 +2325,7 @@ function setEstado(id,estado){
   item.estado=estado;if(item._sbid)saveToSupabase('catalogo',item,item._sbid);save();refreshCatalogoViews();
 }
 function delCatalogo(id){const item=D.catalogo.find(x=>x.id===id);if(productionHistory(item).length){notify('Conserva este producto: tiene un historial de fabricación. Puedes marcarlo como Cancelado para ocultarlo de activos.','error');return;}if(!confirm('¿Borrar?'))return;if(item&&item._sbid)deleteFromSupabase('catalogo',item._sbid);limpiarActividad('catalogo',id,item?.nombre);D.catalogo=D.catalogo.filter(c=>c.id!==id);save();refreshCatalogoViews();notify('Producto eliminado');}
-function duplicarPedido(id){
+async function duplicarPedido(id){
   const src=D.catalogo.find(x=>x.id===id);if(!src)return;
   const item=JSON.parse(JSON.stringify(src));
   delete item._sbid;
@@ -2225,10 +2337,7 @@ function duplicarPedido(id){
   item.precioAcordado='';
   item.stockDescontado=false;
   item.notasInternas='';
-  D.catalogo.push(item);
-  saveToSupabase('catalogo',item);
-  addActividad('Presupuesto guardado: '+item.nombre,{tipo:'guardar',refType:'catalogo',refId:item.id});
-  save();queueConfigSave('actividad');refreshCatalogoViews();notify('Pedido duplicado como presupuesto');
+  await createCatalogProduction(item,1);
 }
 
 // ══════════════════════════════════════════════════════
@@ -2352,7 +2461,9 @@ body{font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;background:#fff;col
 // VENTAS
 // ══════════════════════════════════════════════════════
 function ventasItems(){
-  return D.catalogo.filter(c=>normalizeEstado(c.estado)==='Cobrado');
+  const historical=D.catalogo.filter(c=>normalizeEstado(c.estado)==='Cobrado').map(c=>({...c,unidades:1}));
+  const units=(D.cobros||[]).filter(s=>['venta_unidades','anulacion_venta'].includes(s.tipo)).map(s=>({...s,unitSale:true,fechaCobro:s.fecha,precioAcordado:Number(s.importe),precioCalc:Number(s.importe),estado:s.tipo==='anulacion_venta'?'Anulación':saleCancelled(s)?'Anulada':'Cobrado'}));
+  return [...historical,...units];
 }
 function renderVentas(){
   const text=(document.getElementById('v-filter-text')?.value||'').toLowerCase().trim();
@@ -2365,7 +2476,7 @@ function renderVentas(){
   }).slice().reverse();
   const ingresos=ventas.reduce((s,v)=>s+pedidoIngreso(v),0);
   const coste=ventas.reduce((s,v)=>s+pedidoCoste(v),0);
-  document.getElementById('v-total').textContent=ventas.length;
+  document.getElementById('v-total').textContent=ventas.reduce((n,v)=>n+Number(v.unidades||0),0);
   document.getElementById('v-ingresos').textContent=fmt(ingresos);
   document.getElementById('v-coste').textContent=fmt(coste);
   const bEl=document.getElementById('v-beneficio');
@@ -2379,9 +2490,10 @@ function renderVentas(){
   });
   const ingMes=ventasMes.reduce((s,v)=>s+pedidoIngreso(v),0);
   const benMes=ventasMes.reduce((s,v)=>s+pedidoBeneficio(v),0);
-  document.getElementById('v-mes-total').textContent=ventasMes.length;
+  document.getElementById('v-mes-total').textContent=ventasMes.reduce((n,v)=>n+Number(v.unidades||0),0);
   const bm=document.getElementById('v-mes-beneficio');bm.textContent=fmt(benMes);bm.className='stat-value '+(benMes>=0?'green':'red');
-  document.getElementById('v-ticket').textContent=fmt(ventasMes.length?ingMes/ventasMes.length:0);
+  const activeSales=ventasMes.filter(v=>!v.unitSale||v.tipo==='venta_unidades'&&!saleCancelled(v));
+  document.getElementById('v-ticket').textContent=fmt(activeSales.length?activeSales.reduce((n,v)=>n+pedidoIngreso(v),0)/activeSales.length:0);
   const tbody=document.getElementById('ventas-table');
   if(!ventas.length){tbody.innerHTML='<tr><td colspan="8"><div class="empty"><p>No hay ventas con esos filtros.</p></div></td></tr>';return;}
   tbody.innerHTML=ventas.map(v=>{
@@ -2390,6 +2502,10 @@ function renderVentas(){
     const ingreso=pedidoIngreso(v);
     const costePedido=pedidoCoste(v);
     const beneficio=ingreso-costePedido;
+    if(v.unitSale){const item=D.catalogo.find(c=>c._sbid===Number(v.catalogoId));return `<tr>
+      <td>${productionText(fecha)}</td><td class="td-main">${productionText(v.nombre)}<div class="order-meta">${v.unidades} unidades · ${fmt(v.precioUnitario)} / unidad</div></td>
+      <td>${productionText(v.cliente||'Venta directa')}</td><td class="td-mono">${fmt(ingreso)}</td><td class="td-mono">${fmt(costePedido)}</td><td class="td-mono">${fmt(beneficio)}</td>
+      <td><span class="badge">${v.estado}</span></td><td>${v.tipo==='venta_unidades'&&!saleCancelled(v)?`<button class="btn btn-ghost" onclick="cancelUnitSale('${v.id}')">Anular venta</button>`:''}${item?` <button class="btn btn-ghost" onclick="openUnitSale(${item.id})">Ver producto</button>`:''}</td></tr>`;}
     return `<tr>
       <td><input type="date" value="${displayDateToInput(fecha)}" style="width:130px;padding:5px 7px;font-size:12px" onchange="setFechaCobro(${v.id},inputDateToDisplay(this.value))"></td>
       <td class="td-main">${v.nombre}</td>
@@ -2411,8 +2527,8 @@ function downloadCSV(name,headers,rows){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function exportVentasCSV(){
-  const rows=ventasItems().map(v=>[v.fechaCobro||'',v.nombre||'',v.cliente||'',pedidoIngreso(v),pedidoCoste(v),pedidoBeneficio(v),v.estado||'']);
-  downloadCSV('ventas_kurin_lab.csv',['Fecha cobro','Producto','Cliente','Ingreso','Coste','Beneficio','Estado'],rows);
+  const rows=ventasItems().map(v=>[v.fechaCobro||'',v.nombre||'',v.cliente||'',v.unidades||1,pedidoIngreso(v),pedidoCoste(v),pedidoBeneficio(v),v.estado||'']);
+  downloadCSV('ventas_kurin_lab.csv',['Fecha cobro','Producto','Cliente','Unidades','Ingreso','Coste','Beneficio','Estado'],rows);
 }
 function exportGastosCSV(){
   const rows=D.gastos.map(g=>[g.fecha||'',g.cat||'',g.desc||'',g.prov||'',g.importe||0,g.origen||'Manual']);
@@ -2550,6 +2666,9 @@ function addGasto(){
 }
 function delGasto(id){if(!confirm('¿Borrar?'))return;const g=D.gastos.find(x=>x.id===id);if(g&&g._sbid)deleteFromSupabase('gastos',g._sbid);limpiarActividad('gasto',id,g?.desc);D.gastos=D.gastos.filter(g=>g.id!==id);save();renderGastos();notify('Gasto eliminado');}
 function delCobro(id){
+  const unitSale=D.cobros.find(x=>String(x.id)===String(id)||String(x._sbid)===String(id));
+  if(unitSale?.tipo==='venta_unidades'){cancelUnitSale(unitSale.id);return;}
+  if(unitSale?.tipo==='anulacion_venta'){notify('Las anulaciones se conservan para que cuadren las unidades y los ingresos.','error');return;}
   if(!confirm('¿Borrar este cobro?'))return;
   const c=D.cobros.find(x=>String(x.id)===String(id)||String(x._sbid)===String(id));
   if(c&&c._sbid)deleteFromSupabase('cobros',c._sbid);
@@ -2564,6 +2683,7 @@ function delCobro(id){
 }
 function setCobroFecha(id,fecha){
   const c=D.cobros.find(x=>String(x.id)===String(id)||String(x._sbid)===String(id));if(!c)return;
+  if(['venta_unidades','anulacion_venta'].includes(c.tipo)){notify('Para corregir una venta, anúlala y vuelve a registrarla.','error');renderBalance();return;}
   c.fecha=fecha;
   const item=D.catalogo.find(p=>String(p.id)===String(c.itemId));
   if(item){
@@ -2600,6 +2720,8 @@ function renderBalance(){
     </div>`;}).join('');
   document.getElementById('b-cobros').innerHTML=D.cobros.slice().reverse().slice(0,10).map(c=>{
     const cobroId=c.id||c._sbid;
+    if(['venta_unidades','anulacion_venta'].includes(c.tipo))return `<tr><td>${productionText(c.fecha)}</td><td class="td-main">${productionText(c.nombre)}<div class="order-meta">${c.unidades} unidades · ${c.tipo==='anulacion_venta'?'Anulación':'Venta cobrada'}</div></td><td class="td-mono">${fmt(c.importe)}</td><td><button class="btn btn-ghost" onclick="navigateTo('ventas')">Ver ventas</button></td></tr>`;
+
     return`<tr><td><input type="date" value="${displayDateToInput(c.fecha)}" style="width:130px;padding:5px 7px;font-size:12px" onchange="setCobroFecha('${cobroId}',inputDateToDisplay(this.value))"></td><td class="td-main">${c.nombre}</td><td class="td-mono" style="color:var(--green)">${fmt(c.importe)}</td><td><button class="btn btn-ghost" style="padding:5px 10px;font-size:11px" onclick="navigateTo('ventas')">Ver venta</button> <button class="btn btn-pdf" onclick="generarPDF(${c.itemId},'Recibo')">Recibo</button> <button class="btn btn-danger" style="padding:5px 10px;font-size:11px" onclick="delCobro('${cobroId}')">Borrar</button></td></tr>`;
   }).join('')||'<tr><td colspan="4"><div class="empty"><p>Sin cobros registrados.</p></div></td></tr>';
   const meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
