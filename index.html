@@ -667,6 +667,13 @@ tr:hover td{background:var(--bg3);}
         <div><label>Coste de máquina (€/hora)</label><input type="text" inputmode="decimal" id="s-machine-rate" value="1,00" onblur="this.value=formatDecimalInput(Math.max(0,parseDecimalInput(this.value)),2)"></div>
       </div>
     </div>
+    <div class="settings-section"><h3>Amortización · Bambu Lab A1 + AMS Lite</h3>
+      <div class="form-row cols3">
+        <div><label>Precio del equipo (€ aprox.)</label><input id="s-machine-price" type="number" min="0" step="0.01" value="600"></div>
+        <div><label>Horas de vida útil estimadas</label><input id="s-machine-hours" type="number" min="1" step="1" value="3000"></div>
+        <div><label>Precio ÷ horas</label><button class="btn btn-ghost" onclick="applyMachineEstimate()">Calcular coste por hora</button></div>
+      </div><p>600 € ÷ 3.000 h = 0,20 €/h. Las horas son una estimación editable. La electricidad se calcula aparte con W y €/kWh. Los ajustes se aplican a nuevas recetas; las fabricaciones anteriores conservan su coste.</p>
+    </div>
     <button class="btn btn-primary" onclick="saveSettings()">Guardar ajustes</button>
   </div>
 </div>
@@ -747,15 +754,17 @@ async function sb(table, method='GET', body=null, filter='') {
 
 async function loadAllData() {
   try {
-    const [fils, cons, cats, gasts, cobrs, confs] = await Promise.all([
+    const [fils, cons, cats, gasts, cobrs, confs, prods] = await Promise.all([
       sb('filamentos', 'GET', null, '?select=*&order=id.asc'),
       sb('consumibles', 'GET', null, '?select=*&order=id.asc'),
       sb('catalogo', 'GET', null, '?select=*&order=id.asc'),
       sb('gastos', 'GET', null, '?select=*&order=id.asc'),
       sb('cobros', 'GET', null, '?select=*&order=id.asc'),
       sb('configuracion', 'GET', null, '?select=*'),
+      sb('producciones', 'GET', null, '?select=*&order=created_at.desc'),
     ]);
     
+    D.producciones = prods;
     D.filamentos = fils.map(r => ({...r.data, _sbid: r.id}));
     D.consumibles = cons.map(r => ({...r.data, _sbid: r.id}));
     D.catalogo = cats.map(r => ({...r.data, _sbid: r.id}));
@@ -1807,8 +1816,59 @@ const ESTADOS=['Presupuesto','Aceptado','Diseño','Preparando','Imprimiendo','Po
 function pedidoIngreso(item){return parseFloat(item.precioAcordado)||parseFloat(item.precioCalc)||0;}
 function pedidoCoste(item){return parseFloat(item.coste)||0;}
 function pedidoBeneficio(item){return pedidoIngreso(item)-pedidoCoste(item);}
-function catalogoRow(c){return `<tr>
-    <td class="td-main">${c.nombre}</td>
+function productionTotals(item){
+  return (D.producciones||[]).filter(p=>p.catalogo_id===item?._sbid).reduce((a,p)=>({units:a.units+p.unidades,cost:a.cost+p.unidades*Number(p.coste_unitario)}),{units:0,cost:0});
+}
+function productionText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let productionBusy=false;
+function openProduction(id){
+  const item=D.catalogo.find(c=>c.id===id);if(!item?._sbid)return;
+  const totals=productionTotals(item);
+  const history=(D.producciones||[]).filter(p=>p.catalogo_id===item._sbid);
+  const pending=JSON.parse(sessionStorage.getItem('production-'+item._sbid)||'null');
+  openModal(`<h2>Fabricación · ${productionText(item.nombre)}</h2>
+    <p>Coste de una unidad: <strong>${fmt(item.coste)}</strong>. Fabricadas hasta ahora: <strong>${totals.units}</strong>. Coste acumulado: <strong>${fmt(totals.cost)}</strong>.</p>
+    <p>Introduce las unidades <strong>nuevas</strong> que has terminado. Se descontarán los filamentos (incluidos soportes) y consumibles de la receta por cada unidad. No registra ventas ni nuevos gastos de compra.</p>
+    <label>Unidades nuevas fabricadas</label><input id="production-units" type="number" min="1" max="10000" step="1" value="${pending?.units||1}" ${pending?'readonly':''} oninput="previewProduction(${id})">
+    <div id="production-preview" style="margin:16px 0"></div>
+    <p style="color:var(--text3)">El acabado, pegamento y reserva de fallos incluidos en el coste unitario también se multiplican. El pegamento estimado no descuenta envases del equipamiento.</p>
+    ${pending?'<p>Hay un intento pendiente. Reintentar recupera su resultado sin volver a descontar materiales.</p>':''}
+    ${item.stockDescontado?'<p>Este pedido ya descontó consumibles al aceptarlo. Duplica la receta para registrar nuevas fabricaciones sin repetir ese descuento.</p>':''}
+    <button class="btn btn-primary" id="production-save" ${item.stockDescontado?'disabled':''} onclick="saveProduction(${id})">Registrar fabricación</button>
+    <button class="btn btn-ghost" onclick="closeModal()">Cerrar</button>
+    <h3 style="margin-top:24px">Historial</h3>${history.length?history.map(p=>`<p>${new Date(p.created_at).toLocaleString('es-ES')} · ${p.unidades} uds. × ${fmt(p.coste_unitario)} = <strong>${fmt(p.unidades*p.coste_unitario)}</strong><br><small>${(p.data.movimientos||[]).map(m=>`${productionText(m.nombre)}: ${m.cantidad} ${m.tipo==='filamentos'?'g':'uds.'}`).join(' · ')}</small></p>`).join(''):'<p>Todavía no hay fabricaciones registradas.</p>'}`);
+  previewProduction(id);
+}
+function previewProduction(id){
+  const item=D.catalogo.find(c=>c.id===id),units=Number(document.getElementById('production-units').value);
+  const out=document.getElementById('production-preview');
+  if(!Number.isInteger(units)||units<1||units>10000){out.textContent='Introduce un número entero entre 1 y 10000.';return;}
+  const totals=productionTotals(item);
+  out.innerHTML=`<strong>Coste de esta fabricación: ${fmt(units*item.coste)}</strong><p>Acumulado después: ${totals.units+units} unidades · ${fmt(totals.cost+units*item.coste)}</p>`+
+    [...(item.usosFilamentos||[]).map(m=>({...m,unit:'g'})),...(item.usosConsumibles||[]).map(m=>({...m,unit:'uds.'}))].map(m=>`<div>${productionText(m.nombre)}: ${Number((m.cantidad*units).toFixed(3))} ${m.unit}</div>`).join('');
+}
+async function saveProduction(id){
+  if(productionBusy)return;
+  const item=D.catalogo.find(c=>c.id===id),units=Number(document.getElementById('production-units').value);
+  if(!Number.isInteger(units)||units<1||units>10000){notify('Introduce unidades enteras entre 1 y 10000','error');return;}
+  const key='production-'+item._sbid;
+  const request=JSON.parse(sessionStorage.getItem(key)||'null')||{id:crypto.randomUUID(),units};
+  if(request.units!==units){notify('Reintenta primero la fabricación pendiente','error');return;}
+  sessionStorage.setItem(key,JSON.stringify(request));
+  productionBusy=true;document.getElementById('production-save').disabled=true;
+  try{
+    await sb('rpc/registrar_produccion','POST',{p_catalogo_id:item._sbid,p_unidades:units,p_request_id:request.id});
+    sessionStorage.removeItem(key);
+    if(!await loadAllData()){closeModal();notify('Fabricación guardada. Recarga para actualizar el inventario.','error');return;}
+    refreshCatalogoViews();openProduction(id);notify('Fabricación registrada: '+units+' unidades. Inventario actualizado.');
+  }catch(e){
+    if(/Supabase POST .*: 4\d\d /.test(e.message))sessionStorage.removeItem(key);
+    notify('No se pudo confirmar la fabricación: '+e.message,'error');
+    openProduction(id);
+  }finally{productionBusy=false;}
+}
+function catalogoRow(c){const production=productionTotals(c);return `<tr>
+    <td class="td-main">${c.nombre}<div class="order-meta">Fabricadas: ${production.units} · coste acumulado: ${fmt(production.cost)}</div></td>
     <td><div class="td-main">${c.cliente||'—'}</div><div class="order-meta">${c.contacto||''}</div></td>
     <td style="font-size:11px;color:var(--text3);max-width:120px">${c.materiales||'—'}</td>
     <td class="td-mono">${fmt(c.coste)}</td>
@@ -1819,6 +1879,7 @@ function catalogoRow(c){return `<tr>
     <td><input type="text" value="${c.notasInternas||c.notas||''}" placeholder="notas internas..." style="width:130px;padding:5px 7px;font-size:12px" onchange="setCF(${c.id},'notasInternas',this.value)"></td>
     <td style="white-space:nowrap">
       <button class="btn btn-pdf" onclick="openDocModal(${c.id})">DOC</button>
+      <button class="btn btn-ghost" onclick="openProduction(${c.id})">Fabricación</button>
       <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="editCatalogoItem(${c.id})">Editar</button>
       ${c.stockDescontado?`<button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="revertirStockPedido(${c.id})">Consumibles</button>`:''}
       <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="duplicarPedido(${c.id})">Duplicar</button>
@@ -2029,7 +2090,7 @@ function setEstado(id,estado){
   if(estado==='Cancelado'&&item.stockDescontado){
     revertirStockPedido(id);
   }
-  if(estado==='Aceptado'&&!item.stockDescontado){
+  if(estado==='Aceptado'&&!item.stockDescontado&&!productionTotals(item).units){
     const ok=descontarStockPedido(item);
     if(!ok){refreshCatalogoViews();return;}
     notify(item.usosConsumibles?.length?'Pedido aceptado: consumibles descontados':'Pedido aceptado');
@@ -2052,7 +2113,7 @@ function setEstado(id,estado){
   }
   item.estado=estado;if(item._sbid)saveToSupabase('catalogo',item,item._sbid);save();refreshCatalogoViews();
 }
-function delCatalogo(id){if(!confirm('¿Borrar?'))return;const item=D.catalogo.find(x=>x.id===id);if(item&&item._sbid)deleteFromSupabase('catalogo',item._sbid);limpiarActividad('catalogo',id,item?.nombre);D.catalogo=D.catalogo.filter(c=>c.id!==id);save();refreshCatalogoViews();notify('Producto eliminado');}
+function delCatalogo(id){const item=D.catalogo.find(x=>x.id===id);if(productionTotals(item).units){notify('Conserva este producto: tiene un historial de fabricación. Puedes marcarlo como Cancelado para ocultarlo de activos.','error');return;}if(!confirm('¿Borrar?'))return;if(item&&item._sbid)deleteFromSupabase('catalogo',item._sbid);limpiarActividad('catalogo',id,item?.nombre);D.catalogo=D.catalogo.filter(c=>c.id!==id);save();refreshCatalogoViews();notify('Producto eliminado');}
 function duplicarPedido(id){
   const src=D.catalogo.find(x=>x.id===id);if(!src)return;
   const item=JSON.parse(JSON.stringify(src));
@@ -2466,6 +2527,8 @@ function renderBalance(){
 // ══════════════════════════════════════════════════════
 function loadSettings(){
   const s=D.settings;
+  document.getElementById('s-machine-price').value=s.machinePrice??600;
+  document.getElementById('s-machine-hours').value=s.machineHours??3000;
   const sn=document.getElementById('s-nombre');if(sn)sn.value=s.nombre||'';
   const ss=document.getElementById('s-sub');if(ss)ss.value=s.sub||'';
   const sw=document.getElementById('s-watts');if(sw)sw.value=s.watts||65;
@@ -2490,7 +2553,15 @@ function loadLogo(e){
   };
   reader.readAsDataURL(file);
 }
+function applyMachineEstimate(){
+  const price=Number(document.getElementById('s-machine-price').value),hours=Number(document.getElementById('s-machine-hours').value);
+  if(!Number.isFinite(price)||price<0||!Number.isFinite(hours)||hours<=0){notify('Revisa el precio y las horas estimadas','error');return;}
+  document.getElementById('s-machine-rate').value=formatDecimalInput(price/hours,4);
+}
 function saveSettings(){
+  const machinePrice=Number(document.getElementById('s-machine-price').value),machineHours=Number(document.getElementById('s-machine-hours').value);
+  if(!Number.isFinite(machinePrice)||machinePrice<0||!Number.isFinite(machineHours)||machineHours<=0){notify('Revisa el precio del equipo y las horas estimadas','error');return;}
+  D.settings.machinePrice=machinePrice;D.settings.machineHours=machineHours;
   D.settings.nombre=document.getElementById('s-nombre').value.trim()||'Kurin Lab';
   D.settings.sub=document.getElementById('s-sub').value.trim();
   D.settings.watts=parseFloat(document.getElementById('s-watts').value)||65;
