@@ -1949,7 +1949,7 @@ function catalogoRow(c){const production=productionTotals(c);return `<tr>
     <td><input type="text" value="${c.notasInternas||c.notas||''}" placeholder="notas internas..." style="width:130px;padding:5px 7px;font-size:12px" onchange="setCF(${c.id},'notasInternas',this.value)"></td>
     <td style="white-space:nowrap">
       <button class="btn btn-pdf" onclick="openDocModal(${c.id})">DOC</button>
-      <button class="btn btn-ghost" onclick="openProduction(${c.id})">Fabricación</button>
+      <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="openProduction(${c.id})">Fabricación</button>
       <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="editCatalogoItem(${c.id})">Editar</button>
       ${c.stockDescontado?`<button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="revertirStockPedido(${c.id})">Consumibles</button>`:''}
       <button class="btn btn-ghost" style="padding:5px 9px;font-size:11px;margin-left:4px" onclick="duplicarPedido(${c.id})">Duplicar</button>
@@ -2027,10 +2027,34 @@ function editCatalogoItem(id){
     </div>
     <div class="card" style="padding:14px;margin-bottom:12px"><div class="card-title">Placas de impresión</div><div id="ec-plate-rows">${plateRows}</div><button type="button" class="btn btn-ghost" onclick="addEditPlate()">+ Añadir placa</button></div>
     <div class="card" style="padding:14px;margin-bottom:12px"><div class="card-title">Consumibles</div>${conRows}</div>
+    <div class="card" style="padding:14px;margin-bottom:12px">
+      <div class="card-title">Precio de venta por unidad</div>
+      <div class="form-row cols2">
+        <div><label for="ec-sale-mult">Multiplicador del coste ×</label><input type="number" id="ec-sale-mult" min="0" step="0.1" value="${item.saleMultiplier??(item.coste>0?Number(item.precioCalc||0)/item.coste:(D.multiplicadores[0]?.mult??3))}"></div>
+        <div><label for="ec-sale-price">Precio de venta (€)</label><input type="text" inputmode="decimal" id="ec-sale-price" value="${formatDecimalInput(item.precioCalc??0,2)}" data-mode="${item.salePriceMode==='multiplier'?'multiplier':'manual'}"></div>
+      </div><div id="ec-sale-summary" class="order-meta"></div>
+      <p class="order-meta">Puedes cambiar el multiplicador o escribir el precio final. El precio acordado con el cliente se mantiene en su campo independiente.</p>
+    </div>
     <div class="form-row"><div><label>Notas internas</label><input type="text" id="ec-notas-int" value="${item.notasInternas||item.notas||''}"></div></div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-primary" style="flex:1" onclick="saveCatalogoEdit(${id})">Guardar cambios</button><button class="btn btn-ghost" onclick="closeModal()">Cancelar</button></div>`,true);
   (item.usosConsumibles||[]).forEach((u,i)=>{const sel=document.getElementById(`ecc-sel-${i}`);const c=D.consumibles.find(x=>x.id===u.id)||D.consumibles.find(x=>x.nombre===u.nombre);if(sel&&c)sel.value=c.id;});
-  syncEditPlates();updateEditPlateCosts();
+  document.getElementById('modal-box').oninput=e=>updateEditSalePrice(e.target.id==='ec-sale-mult'?'multiplier':e.target.id==='ec-sale-price'?'manual':null);
+  syncEditPlates();updateEditPlateCosts();updateEditSalePrice();
+}
+function editSaleCost(){
+  const plates=calcEditPlateData();let cost=0;
+  for(const p of plates)for(const u of p.filamentos){const f=D.filamentos.find(f=>String(f.id)===String(u.id));if(f?.peso>0)cost+=u.cantidad*f.precio/f.peso;}
+  for(let i=0;i<3;i++){const c=D.consumibles.find(c=>c.id===Number(document.getElementById(`ecc-sel-${i}`)?.value));if(c)cost+=(parseFloat(document.getElementById(`ecc-q-${i}`)?.value)||0)*consumibleCosteUnidad(c);}
+  const hours=plates.reduce((n,p)=>n+p.duracionMinutos,0)/60;
+  return cost+hours*(parseFloat(document.getElementById('ec-watts').value)||0)/1000*parseDecimalInput(document.getElementById('ec-kwh').value)+hours*Math.max(0,parseDecimalInput(document.getElementById('ec-machine-rate').value))+Math.max(0,parseFloat(document.getElementById('ec-manual-cost').value)||0);
+}
+function updateEditSalePrice(mode=null){
+  const price=document.getElementById('ec-sale-price');if(!price)return;
+  if(mode)price.dataset.mode=mode;
+  const cost=editSaleCost(),mult=Number(document.getElementById('ec-sale-mult').value);
+  if(price.dataset.mode==='multiplier'&&Number.isFinite(mult)&&mult>=0)price.value=formatDecimalInput(cost*mult,2);
+  const sale=parseDecimalInput(price.value,NaN);
+  document.getElementById('ec-sale-summary').textContent=Number.isFinite(sale)?`Coste unitario: ${fmt(cost)} · Beneficio por unidad: ${fmt(sale-cost)} · ${price.dataset.mode==='multiplier'?'Precio calculado con el multiplicador':'Precio final manual'}`:'Introduce un precio válido.';
 }
 function pedidoPlacas(item){
   if(Array.isArray(item.placas)&&item.placas.length){
@@ -2086,6 +2110,11 @@ function devolverStockPedidoSilencioso(item){
 function saveCatalogoEdit(id){
   const item=D.catalogo.find(c=>c.id===id);if(!item)return;
   if(!validatePlateDurations('#ec-plate-rows'))return;
+  updateEditSalePrice();
+  const salePrice=parseDecimalInput(document.getElementById('ec-sale-price').value,NaN);
+  const saleMultiplier=Number(document.getElementById('ec-sale-mult').value);
+  const salePriceMode=document.getElementById('ec-sale-price').dataset.mode;
+  if(!Number.isFinite(salePrice)||salePrice<0||!Number.isFinite(saleMultiplier)||saleMultiplier<0){notify('El precio y el multiplicador deben ser números iguales o mayores que cero','error');return;}
   const wasDiscounted=!!item.stockDescontado;
   if(wasDiscounted)devolverStockPedidoSilencioso(item);
   const placas=calcEditPlateData();
@@ -2114,7 +2143,7 @@ function saveCatalogoEdit(id){
     tiempoMinutos:totalMinutes,watts:w,kwh:k,machineRate,manualCost,
     notasInternas:document.getElementById('ec-notas-int').value.trim(),
     materiales:mats.join(' + '),gramos:gramos.toFixed(1),tiempo:formatDurationMinutes(totalMinutes),placas,
-    coste,precioCalc:coste*((D.multiplicadores[0]?.mult)||3),usosFilamentos,usosConsumibles
+    coste,precioCalc:salePrice,saleMultiplier,salePriceMode,usosFilamentos,usosConsumibles
   });
   delete item.horas;delete item.minutos;
   if(wasDiscounted)descontarStockPedido(item);
@@ -2577,4 +2606,99 @@ function renderBalance(){
   const año=new Date().getFullYear();
   const gM=meses.map((_,i)=>D.gastos.filter(g=>{const p=g.fecha?.split('/');return p&&parseInt(p[1])-1===i&&parseInt(p[2])===año;}).reduce((s,g)=>s+parseFloat(g.importe||0),0));
   const iM=meses.map((_,i)=>D.cobros.filter(c=>{const p=c.fecha?.split('/');return p&&parseInt(p[1])-1===i&&parseInt(p[2])===año;}).reduce((s,c)=>s+parseFloat(c.importe||0),0));
-  let ac=
+  let ac=0;const sA=iM.map((ing,i)=>{ac+=ing-gM[i];return parseFloat(ac.toFixed(2));});
+  if(chartInst)chartInst.destroy();
+  const isDark=document.documentElement.dataset.theme!=='light';
+  const gridCol=isDark?'#2e2e2e':'#e5e5e5';const tickCol=isDark?'#666':'#999';
+  chartInst=new Chart(document.getElementById('balanceChart').getContext('2d'),{
+    type:'line',
+    data:{labels:meses,datasets:[
+      {label:'Saldo acumulado',data:sA,borderColor:'#7c6af7',backgroundColor:'rgba(124,106,247,0.08)',tension:0.4,fill:true,pointRadius:3},
+      {label:'Gastos',data:gM,borderColor:'#ef4444',backgroundColor:'transparent',tension:0.4,pointRadius:2},
+      {label:'Ingresos',data:iM,borderColor:'#22c55e',backgroundColor:'transparent',tension:0.4,pointRadius:2},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},plugins:{legend:{labels:{color:tickCol,font:{size:11}}}},scales:{x:{ticks:{color:tickCol,font:{size:11}},grid:{color:gridCol}},y:{ticks:{color:tickCol,font:{size:11},callback:v=>v+'€'},grid:{color:gridCol}}}}
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// AJUSTES
+// ══════════════════════════════════════════════════════
+function loadSettings(){
+  const s=D.settings;
+  document.getElementById('s-machine-price').value=s.machinePrice??600;
+  document.getElementById('s-machine-hours').value=s.machineHours??3000;
+  const sn=document.getElementById('s-nombre');if(sn)sn.value=s.nombre||'';
+  const ss=document.getElementById('s-sub');if(ss)ss.value=s.sub||'';
+  const sw=document.getElementById('s-watts');if(sw)sw.value=s.watts||65;
+  const sk=document.getElementById('s-kwh');if(sk)sk.value=formatDecimalInput(s.kwh??0.18,2);
+  const sm=document.getElementById('s-machine-rate');if(sm)sm.value=formatDecimalInput(s.machineRate??1,2);
+  const logoSrc = s.logo || KURIN_LOGO;
+  if(logoSrc){
+    const pb=document.getElementById('logo-preview-box');
+    if(pb)pb.innerHTML=`<img src="${logoSrc}" style="width:100%;height:100%;object-fit:contain">`;
+    const sli2=document.getElementById('sidebar-logo-img');
+    if(sli2)sli2.src=logoSrc;
+  }
+}
+function loadLogo(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    D.settings.logo=ev.target.result;
+    const pb=document.getElementById('logo-preview-box');
+    pb.innerHTML=`<img src="${ev.target.result}" style="width:100%;height:100%;object-fit:contain">`;
+    save();queueConfigSave('settings');notify('Logo cargado');
+  };
+  reader.readAsDataURL(file);
+}
+function applyMachineEstimate(){
+  const price=Number(document.getElementById('s-machine-price').value),hours=Number(document.getElementById('s-machine-hours').value);
+  if(!Number.isFinite(price)||price<0||!Number.isFinite(hours)||hours<=0){notify('Revisa el precio y las horas estimadas','error');return;}
+  document.getElementById('s-machine-rate').value=formatDecimalInput(price/hours,4);
+}
+function saveSettings(){
+  const machinePrice=Number(document.getElementById('s-machine-price').value),machineHours=Number(document.getElementById('s-machine-hours').value);
+  if(!Number.isFinite(machinePrice)||machinePrice<0||!Number.isFinite(machineHours)||machineHours<=0){notify('Revisa el precio del equipo y las horas estimadas','error');return;}
+  D.settings.machinePrice=machinePrice;D.settings.machineHours=machineHours;
+  D.settings.nombre=document.getElementById('s-nombre').value.trim()||'Kurin Lab';
+  D.settings.sub=document.getElementById('s-sub').value.trim();
+  D.settings.watts=parseFloat(document.getElementById('s-watts').value)||65;
+  D.settings.kwh=parseDecimalInput(document.getElementById('s-kwh').value,0.18);
+  D.settings.machineRate=Math.max(0,parseDecimalInput(document.getElementById('s-machine-rate').value));
+  // Actualizar sidebar
+  document.getElementById('app-title').innerHTML=D.settings.nombre.replace('3D','<span>3D</span>');
+  if(D.settings.sub)document.getElementById('app-sub').textContent=D.settings.sub;
+  save();queueConfigSave('settings');notify('Ajustes guardados');
+}
+
+// ══════════════════════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════════════════════
+function openModal(html,wide=false){const box=document.getElementById('modal-box');box.oninput=null;box.classList.toggle('modal-wide',wide);box.innerHTML=html;document.getElementById('modal-overlay').style.display='flex';}
+function closeModal(){document.getElementById('modal-overlay').style.display='none';}
+document.addEventListener('keydown',event=>{
+  const overlay=document.getElementById('modal-overlay');
+  if(event.key==='Escape'&&overlay&&overlay.style.display==='flex'){
+    event.preventDefault();closeModal();
+  }
+});
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+// Init: load from Supabase then render
+(async () => {
+  const ok = await initSupabase();
+  if(!ok) return;
+  await loadAllData();
+  loadSettings();
+  const sli = document.getElementById('sidebar-logo-img');
+  const ll = document.getElementById('loading-logo');
+  if(ll) ll.src = KURIN_LOGO;
+  if(sli) sli.src = KURIN_LOGO;
+  renderDashboard();
+})();
+</script>
+</body>
+</html>
